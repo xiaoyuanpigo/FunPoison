@@ -1,0 +1,4 @@
+[console_scripts]
+funpoison = funpoison.cli.main:main
+funpoison-collect = funpoison.cli.main:collect_main
+funpoison-inject = funpoison.cli.main:inject_main

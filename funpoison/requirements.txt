@@ -1,0 +1,10 @@
+# -*- coding: utf-8 -*-
+# FunPoison project dependencies
+
+# Progress bar for batch processing
+tqdm>=4.60.0
+
+# Optional: For enhanced development and testing
+# pytest>=6.0.0  # For unit testing
+# black>=21.0.0   # For code formatting  
+# flake8>=3.8.0   # For linting

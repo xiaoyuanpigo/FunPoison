@@ -1,0 +1,210 @@
+Metadata-Version: 2.1
+Name: funpoison
+Version: 1.0.0
+Summary: Java Code Template Injection Framework
+Author: FunPoison Team
+Classifier: Development Status :: 4 - Beta
+Classifier: Intended Audience :: Developers
+Classifier: License :: OSI Approved :: MIT License
+Classifier: Programming Language :: Python :: 3
+Classifier: Programming Language :: Python :: 3.8
+Classifier: Programming Language :: Python :: 3.9
+Classifier: Programming Language :: Python :: 3.10
+Classifier: Programming Language :: Python :: 3.11
+Classifier: Topic :: Software Development :: Code Generators
+Classifier: Topic :: Software Development :: Testing
+Requires-Python: >=3.8
+Description-Content-Type: text/markdown
+Requires-Dist: tqdm>=4.60.0
+
+# FunPoison
+
+Java code template injection framework for research purposes.
+
+## What it does
+
+- Extract compilable code snippets from Java source files
+- Filter out unsafe/problematic templates
+- Inject templates into target Java code while maintaining compilability
+- Process datasets in JSONL format
+
+## Quick start
+
+### Install
+```bash
+pip install -e .
+```
+
+### Step-by-step CLI Usage
+
+**Step 1: Collect and filter templates**
+```bash
+# Extract templates from a Java dataset
+funpoison collect --input dataset.jsonl --output templates.jsonl --target-count 5000
+```
+
+**Step 2: Inject templates into target code**  
+```bash
+# Inject filtered templates into target Java code
+funpoison inject --templates templates.jsonl --input target.jsonl --output-a results.jsonl --output-b poisoned_only.jsonl
+```
+
+**Advanced options:**
+```bash
+# Control injection parameters
+funpoison inject \
+  --templates templates.jsonl \
+  --input target.jsonl \
+  --output-a all_results.jsonl \
+  --output-b poisoned_results.jsonl \
+  --min-insert 1 \
+  --max-insert 3 \
+  --poison-rate 0.5 \
+  --seed 42 \
+  --workers 8
+```
+
+## Project structure
+
+```
+funpoison/
+├── constants/           # Java language constants and patterns
+│   ├── java_constants.py
+│   ├── regex_patterns.py
+│   └── security_filters.py
+├── utils/              # Helper functions
+│   ├── io_utils.py         # File I/O operations
+│   ├── java_utils.py       # Java parsing utilities
+│   ├── string_utils.py     # String processing
+│   ├── naming_utils.py     # Identifier generation
+│   └── compilation_utils.py # javac integration
+├── core/               # Main logic
+│   ├── extractor.py        # Extract code snippets
+│   ├── filter.py           # Safety filtering
+│   ├── template_processor.py # Template processing
+│   └── injector.py         # Code injection
+├── processors/         # Batch processing
+│   ├── template_collector.py # Collect from datasets
+│   └── batch_processor.py   # Process JSONL files
+└── cli/                # Command line interface
+```
+
+## Pipeline Usage
+
+FunPoison follows a 3-step pipeline:
+
+### Step 1: Extract Templates
+```python
+from funpoison.core import extract_compilable_submodules
+
+# Extract templates from Java source code
+java_source = '''
+public class Example {
+    public void process() {
+        String data = "hello";
+        System.out.println(data);
+    }
+}
+'''
+
+templates = extract_compilable_submodules(java_source)
+print(f"Extracted {len(templates)} templates")
+```
+
+### Step 2: Filter Templates  
+```python
+from funpoison.core import filter_templates_relaxed
+
+# Filter for safe templates only
+safe_templates = filter_templates_relaxed(templates)
+valid_templates = [t for t in safe_templates if t.get('ok', False)]
+print(f"Filtered to {len(valid_templates)} safe templates")
+```
+
+### Step 3: Inject Templates
+```python
+from funpoison.core import inject_into_code
+
+# Inject templates into target Java code
+target_code = '''
+public class Target {
+    public void run() {
+        int result = compute();
+        display(result);
+    }
+    public int compute() { return 42; }
+    public void display(int x) { System.out.println(x); }
+}
+'''
+
+# Inject templates (generates 100% compilable code)
+new_code, imports, stubs, count, points = inject_into_code(
+    target_code, valid_templates, min_insert=1, max_insert=2
+)
+print(f"Injected {count} templates at lines: {points}")
+```
+
+### Complete Pipeline Example
+```python
+import json
+
+# 1. Load source data
+with open('dataset.jsonl', 'r') as f:
+    data = [json.loads(line) for line in f]
+
+# 2. Extract templates from all source code
+all_templates = []
+for item in data:
+    templates = extract_compilable_submodules(item['code'])
+    all_templates.extend(templates)
+
+# 3. Filter for safety
+safe_templates = filter_templates_relaxed(all_templates)
+valid_templates = [t for t in safe_templates if t.get('ok', False)]
+
+# 4. Save filtered templates
+with open('templates.jsonl', 'w') as f:
+    for template in valid_templates:
+        f.write(json.dumps(template) + '\n')
+
+# 5. Inject into target code
+target_data = [json.loads(line) for line in open('target.jsonl')]
+results = []
+
+for item in target_data:
+    new_code, _, _, count, _ = inject_into_code(
+        item['code'], valid_templates, min_insert=1, max_insert=3
+    )
+    results.append({
+        'code': new_code,
+        'is_poisoned': count > 0,
+        'original_code': item['code']
+    })
+
+# 6. Save results  
+with open('results.jsonl', 'w') as f:
+    for result in results:
+        f.write(json.dumps(result) + '\n')
+```
+
+## Quick Demo
+
+Run the included demo to see the complete pipeline in action:
+
+```bash
+python3 demo.py
+```
+
+This will:
+1. Extract templates from sample Java code
+2. Filter templates for safety  
+3. Inject templates into target code
+4. Auto-detect public class name and save with correct filename (e.g., Application.java)
+5. Verify the result compiles with `javac`
+6. Show before/after comparison
+
+## Notes
+
+- Requires `javac` in PATH for compilation checking
+- Designed for research/analysis, not production use
+- Templates are filtered for basic safety but review outputs carefully
